@@ -25,6 +25,11 @@
       ]
     },
     {
+      "domain_keyword": [
+        "_vlmcs._tcp"
+      ]
+    },
+    {
       "domain_regex": [
         "^derp[0-9a-z-]*\\.tailscale\\.com$"
       ]
