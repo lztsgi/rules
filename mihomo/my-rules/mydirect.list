@@ -12,3 +12,4 @@ DOMAIN-SUFFIX,local
 DOMAIN-SUFFIX,direct
 DOMAIN-KEYWORD,_vlmcs._tcp
 DOMAIN-REGEX,^derp[0-9a-z-]*\.tailscale\.com$
+DOMAIN-REGEX,^[^.]+$
