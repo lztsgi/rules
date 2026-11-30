@@ -1,4 +1,14 @@
 DOMAIN-SUFFIX,taome.xyz
 DOMAIN-SUFFIX,a.larrychan.cn
 DOMAIN-SUFFIX,828467.xyz
+DOMAIN,localhost
+DOMAIN-SUFFIX,lan
+DOMAIN-SUFFIX,localdomain
+DOMAIN-SUFFIX,example
+DOMAIN-SUFFIX,invalid
+DOMAIN-SUFFIX,localhost
+DOMAIN-SUFFIX,test
+DOMAIN-SUFFIX,local
+DOMAIN-SUFFIX,direct
+DOMAIN-KEYWORD,_vlmcs._tcp
 DOMAIN-REGEX,^derp[0-9a-z-]*\.tailscale\.com$
