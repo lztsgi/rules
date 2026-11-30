@@ -31,7 +31,8 @@
     },
     {
       "domain_regex": [
-        "^derp[0-9a-z-]*\\.tailscale\\.com$"
+        "^derp[0-9a-z-]*\\.tailscale\\.com$",
+        "^[^.]+$"
       ]
     }
   ]
