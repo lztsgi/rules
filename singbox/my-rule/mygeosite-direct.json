@@ -10,7 +10,11 @@
       "domain_suffix": [
         ".lan",
         ".localdomain",
-        ".direct",
+        ".example",
+        ".invalid",
+        ".localhost",
+        ".test",
+        ".local",
         "taome.xyz",
         "larrychan.cn",
         "828467.xyz"
