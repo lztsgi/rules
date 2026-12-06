@@ -13,9 +13,3 @@ DOMAIN-SUFFIX,direct
 DOMAIN-KEYWORD,_vlmcs._tcp
 DOMAIN-REGEX,^derp[0-9a-z-]*\.tailscale\.com$
 DOMAIN-REGEX,^[^.]+$
-
-DOMAIN-SUFFIX,ifastgb.com
-DOMAIN-SUFFIX,eastwestbank.com
-DOMAIN-SUFFIX,eastwestbank.com.cn
-DOMAIN-SUFFIX,velobank.com
-DOMAIN,eastwestbank.sc.omtrdc.net
