@@ -13,16 +13,11 @@
         ".localhost",
         ".test",
         ".local",
-        "ifastgb.com",
-        "eastwestbank.com",
-        "eastwestbank.com.cn",
-        "velobank.com",
       ]
     },
     {
       "domain": [
         "localhost",
-        "eastwestbank.sc.omtrdc.net"
       ]
     },
     {
