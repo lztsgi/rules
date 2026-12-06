@@ -1,20 +1,25 @@
-
 {
   "version": 3,
   "rules": [
     {
       "domain_suffix": [
-        "n26.com",
-        "tech26.de",
         "ifastgb.com",
         "eastwestbank.com",
         "eastwestbank.com.cn",
-        "velobank.com"
+        "velobank.com",
+        "capitalone.com",
+        "capitalonebank.com",
+        "capitalone360.com",
+        "capitalonegslbex.com",
+        "ivaws.com",
+        "sofi.com",
+        "sofi.org"
       ]
     },
     {
       "domain": [
-        "eastwestbank.sc.omtrdc.net"
+        "eastwestbank.sc.omtrdc.net",
+        "sofi.app.link"
       ]
     }
   ]
