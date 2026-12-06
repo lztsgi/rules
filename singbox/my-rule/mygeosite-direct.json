@@ -17,7 +17,11 @@
         ".local",
         "taome.xyz",
         "larrychan.cn",
-        "828467.xyz"
+        "828467.xyz",
+        "ifastgb.com",
+        "eastwestbank.com",
+        "eastwestbank.com.cn",
+        "velobank.com",
       ]
     },
     {
@@ -29,6 +33,11 @@
       "domain_regex": [
         "^derp[0-9a-z-]*\\.tailscale\\.com$",
         "^[^.]+$"
+      ]
+    },
+    {
+      "domain": [
+        "eastwestbank.sc.omtrdc.net"
       ]
     }
   ]
