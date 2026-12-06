@@ -1,12 +1,1 @@
 
-{
-  "version": 3,
-  "rules": [
-    {
-      "domain_suffix": [
-        "wise.com",
-        "interactivebrokers.com"
-      ]
-    }
-  ]
-}
