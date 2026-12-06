@@ -2,12 +2,10 @@
   "version": 3,
   "rules": [
     {
-      "domain": [
-        "localhost"
-      ]
-    },
-    {
       "domain_suffix": [
+        "taome.xyz",
+        "larrychan.cn",
+        "828467.xyz",
         ".lan",
         ".localdomain",
         ".example",
@@ -15,13 +13,16 @@
         ".localhost",
         ".test",
         ".local",
-        "taome.xyz",
-        "larrychan.cn",
-        "828467.xyz",
         "ifastgb.com",
         "eastwestbank.com",
         "eastwestbank.com.cn",
         "velobank.com",
+      ]
+    },
+    {
+      "domain": [
+        "localhost",
+        "eastwestbank.sc.omtrdc.net"
       ]
     },
     {
@@ -33,11 +34,6 @@
       "domain_regex": [
         "^derp[0-9a-z-]*\\.tailscale\\.com$",
         "^[^.]+$"
-      ]
-    },
-    {
-      "domain": [
-        "eastwestbank.sc.omtrdc.net"
       ]
     }
   ]
