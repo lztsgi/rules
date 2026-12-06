@@ -1,13 +1,4 @@
-{
-  "version": 3,
-  "rules": [
-    {
-      "domain_suffix": [
-        "interactivebrokers.com",
-        "ibkr.com",
-        "ibkrguides.com",
-        "ibkrcampus.com"
-      ]
-    }
-  ]
-}
++.interactivebrokers.com
++.ibkr.com
++.ibkrguides.com
++.ibkrcampus.com
