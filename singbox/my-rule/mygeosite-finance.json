@@ -3,10 +3,6 @@
   "rules": [
     {
       "domain_suffix": [
-        "ifastgb.com",
-        "eastwestbank.com",
-        "eastwestbank.com.cn",
-        "velobank.com",
         "capitalone.com",
         "capitalonebank.com",
         "capitalone360.com",
@@ -18,7 +14,6 @@
     },
     {
       "domain": [
-        "eastwestbank.sc.omtrdc.net",
         "sofi.app.link"
       ]
     }
