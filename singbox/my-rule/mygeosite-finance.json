@@ -13,13 +13,18 @@
         "capitalonegslbex.com",
         "ivaws.com",
         "sofi.com",
-        "sofi.org"
+        "sofi.org",
+        "soficdn.net",
+        "sofi.glassboxdigital.io",
+        "transmitsecurity.io",
+        "securetheorem.com"
       ]
     },
     {
       "domain": [
         "eastwestbank.sc.omtrdc.net",
-        "sofi.app.link"
+        "sofi.app.link",
+        "m.stripe.com"
       ]
     }
   ]
