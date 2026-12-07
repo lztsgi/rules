@@ -12,12 +12,12 @@
         ".invalid",
         ".localhost",
         ".test",
-        ".local",
+        ".local"
       ]
     },
     {
       "domain": [
-        "localhost",
+        "localhost"
       ]
     },
     {
