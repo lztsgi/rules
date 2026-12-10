@@ -3,6 +3,8 @@
   "rules": [
     {
       "domain_suffix": [
+        "vw.mrlin.com",
+        "komari.mrlin.com",
         "interactivebrokers.com",
         "ibkr.com",
         "ibkrguides.com",
