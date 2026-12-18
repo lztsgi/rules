@@ -1,0 +1,455 @@
+name: singbox
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "singbox/rules.yaml"
+      - ".github/workflows/singbox.yml"
+  schedule:
+    - cron: "0 20 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rules-ruleset
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup sing-box
+        env:
+          SING_BOX_DEB_URL: "https://github.com/SagerNet/sing-box/releases/download/v1.13.6/sing-box_1.13.6_linux_amd64.deb"
+        run: |
+          set -Eeuo pipefail
+          wget -qO sing-box.deb "$SING_BOX_DEB_URL"
+          sudo dpkg -i sing-box.deb
+          rm -f sing-box.deb
+          sing-box version
+
+      - name: Set up Python3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install dependencies
+        run: |
+          set -Eeuo pipefail
+          pip install --no-cache-dir requests pyyaml
+
+      - name: Build sing-box rulesets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 << 'EOF'
+          import concurrent.futures
+          import ipaddress
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import tempfile
+
+          import requests
+          from requests.adapters import HTTPAdapter
+          import yaml
+
+          MAP_DICT = {
+              "DOMAIN": "domain",
+              "HOST": "domain",
+              "host": "domain",
+              "DOMAIN-SUFFIX": "domain_suffix",
+              "HOST-SUFFIX": "domain_suffix",
+              "host-suffix": "domain_suffix",
+              "DOMAIN-KEYWORD": "domain_keyword",
+              "HOST-KEYWORD": "domain_keyword",
+              "host-keyword": "domain_keyword",
+              "DOMAIN-REGEX": "domain_regex",
+              "URL-REGEX": "domain_regex",
+              "IP-CIDR": "ip_cidr",
+              "ip-cidr": "ip_cidr",
+              "IP-CIDR6": "ip_cidr",
+              "IP6-CIDR": "ip_cidr",
+              "SRC-IP-CIDR": "source_ip_cidr",
+              "DST-PORT": "port",
+              "SRC-PORT": "source_port",
+          }
+
+          IP_ONLY_KEYS = {"ip_cidr", "source_ip_cidr"}
+          PORT_KEYS = {"port", "source_port"}
+          OUTPUT_ROOT = os.path.abspath("_dist/singbox")
+          GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
+
+
+          def make_session():
+              s = requests.Session()
+              adapter = HTTPAdapter(pool_connections=16, pool_maxsize=16)
+              s.mount("https://", adapter)
+              s.mount("http://", adapter)
+              s.headers.update({"User-Agent": "sing-box-ruleset-builder"})
+              return s
+
+
+          def fetch_bytes(session, url, github_api=False, retries=3):
+              headers = {}
+              if github_api:
+                  headers["Accept"] = "application/vnd.github+json"
+                  if GITHUB_TOKEN:
+                      headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
+              last_err = None
+              for attempt in range(1, retries + 1):
+                  try:
+                      resp = session.get(url, headers=headers, timeout=60)
+                      resp.raise_for_status()
+                      return resp.content
+                  except Exception as e:
+                      last_err = e
+                      if attempt == retries:
+                          raise
+              raise last_err
+
+
+          def run_singbox(args):
+              res = subprocess.run(
+                  ["sing-box", *args],
+                  capture_output=True,
+                  text=True,
+              )
+              if res.returncode != 0:
+                  raise RuntimeError(
+                      f"sing-box {' '.join(args)} 失败: {res.stderr.strip() or res.stdout.strip()}"
+                  )
+
+
+          def is_ip_network(value):
+              try:
+                  ipaddress.ip_network(value, strict=False)
+                  return True
+              except ValueError:
+                  return False
+
+
+          def normalize_name(name):
+              return name.strip().replace("@", "-")
+
+
+          def collect_rule_keys(rules):
+              keys = set()
+              for r in rules or []:
+                  if not isinstance(r, dict):
+                      continue
+                  if r.get("type") == "logical":
+                      keys.update(collect_rule_keys(r.get("rules", [])))
+                  else:
+                      keys.update(r.keys())
+              return keys
+
+
+          def parse_clash_or_list(text):
+              items = []
+              try:
+                  parsed = yaml.safe_load(text)
+              except Exception:
+                  parsed = None
+
+              if isinstance(parsed, dict) and isinstance(parsed.get("payload"), list):
+                  items = [str(x).strip() for x in parsed["payload"] if str(x).strip()]
+              else:
+                  for line in text.splitlines():
+                      line = line.strip()
+                      if not line or line.startswith("#") or line.startswith("//"):
+                          continue
+                      items.append(line)
+
+              grouped = {}
+              logical_rules = []
+
+              for raw in items:
+                  item = raw.strip().strip("'\"")
+                  if not item or item.startswith("#"):
+                      continue
+
+                  if item.upper().startswith("AND,"):
+                      components = re.findall(r"\(([^()]+)\)", item)
+                      sub_rules = []
+                      for comp in components:
+                          parts = [p.strip() for p in comp.split(",")]
+                          if len(parts) >= 2 and parts[0] in MAP_DICT:
+                              key = MAP_DICT[parts[0]]
+                              val = int(parts[1]) if key in PORT_KEYS and parts[1].isdigit() else parts[1]
+                              sub_rules.append({key: val})
+                      if sub_rules:
+                          logical_rules.append({"type": "logical", "mode": "and", "rules": sub_rules})
+                      continue
+
+                  if "," in item:
+                      parts = [p.strip() for p in item.split(",")]
+                      pattern, address = parts[0], parts[1]
+                      if pattern not in MAP_DICT or not address:
+                          continue
+                      key = MAP_DICT[pattern]
+                  else:
+                      if is_ip_network(item):
+                          key, address = "ip_cidr", item
+                      elif item.startswith("+."):
+                          key, address = "domain_suffix", item[2:]
+                      elif item.startswith("."):
+                          key, address = "domain_suffix", item[1:]
+                      else:
+                          key, address = "domain", item
+
+                  if key in PORT_KEYS:
+                      if not str(address).isdigit():
+                          continue
+                      address = int(address)
+
+                  grouped.setdefault(key, set()).add(address)
+
+              rules = []
+              for key in sorted(grouped.keys()):
+                  rules.append({key: sorted(grouped[key])})
+              rules.extend(logical_rules)
+
+              if not rules:
+                  raise ValueError("解析结果为空")
+
+              return {"version": 3, "rules": rules}
+
+
+          def handle_convert(session, url, subdir, out_name):
+              data = fetch_bytes(session, url).decode("utf-8", errors="replace")
+              rule_obj = parse_clash_or_list(data)
+
+              out_dir = os.path.join(OUTPUT_ROOT, subdir)
+              os.makedirs(out_dir, exist_ok=True)
+              json_path = os.path.join(out_dir, f"{out_name}.json")
+              srs_path = os.path.join(out_dir, f"{out_name}.srs")
+
+              with open(json_path, "w", encoding="utf-8") as f:
+                  json.dump(rule_obj, f, ensure_ascii=False, indent=2)
+                  f.write("\n")
+
+              run_singbox(["rule-set", "compile", "--output", srs_path, json_path])
+              print(f"[convert] {subdir}/{out_name}.srs (+ .json)")
+
+
+          def handle_srs_item(session, url, subdir, out_name):
+              srs_bytes = fetch_bytes(session, url)
+              out_dir = os.path.join(OUTPUT_ROOT, subdir)
+              os.makedirs(out_dir, exist_ok=True)
+              srs_path = os.path.join(out_dir, f"{out_name}.srs")
+              json_path = os.path.join(out_dir, f"{out_name}.json")
+              with open(srs_path, "wb") as f:
+                  f.write(srs_bytes)
+              run_singbox(["rule-set", "decompile", "--output", json_path, srs_path])
+              print(f"[srs]     {subdir}/{out_name}.srs (+ .json)")
+
+
+          def handle_release_srs(session, tag_url, subdir, whitelist):
+              m = re.match(r"https://github\.com/([^/]+)/([^/]+)/releases/tag/([^/#]+)", tag_url)
+              if not m:
+                  raise ValueError(f"无效的 GitHub release tag 链接: {tag_url}")
+              owner, repo, tag = m.groups()
+              api_url = f"https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}"
+              release_data = json.loads(fetch_bytes(session, api_url, github_api=True).decode("utf-8"))
+
+              assets = []
+              found_stems = set()
+              for asset in release_data.get("assets", []):
+                  name = (asset.get("name") or "").strip()
+                  dl_url = asset.get("browser_download_url")
+                  if not name.endswith(".srs") or not dl_url:
+                      continue
+                  stem = name[:-4]
+                  if whitelist is not None and stem not in whitelist:
+                      continue
+                  found_stems.add(stem)
+                  assets.append((stem, dl_url))
+
+              errors = []
+              if whitelist is not None:
+                  missing = sorted(whitelist - found_stems)
+                  if missing:
+                      errors.append(f"release {subdir} 白名单中未找到: {', '.join(missing)}")
+
+              if not assets:
+                  raise ValueError(f"未在 release 中找到匹配的 .srs 文件: {tag_url}")
+
+              out_dir = os.path.join(OUTPUT_ROOT, subdir)
+              os.makedirs(out_dir, exist_ok=True)
+
+              def process_asset(item):
+                  stem, dl_url = item
+                  srs_bytes = fetch_bytes(session, dl_url)
+                  with tempfile.TemporaryDirectory() as tmpdir:
+                      tmp_srs = os.path.join(tmpdir, f"{stem}.srs")
+                      tmp_json = os.path.join(tmpdir, f"{stem}.json")
+                      with open(tmp_srs, "wb") as f:
+                          f.write(srs_bytes)
+                      run_singbox(["rule-set", "decompile", "--output", tmp_json, tmp_srs])
+                      with open(tmp_json, "r", encoding="utf-8") as f:
+                          decompiled = json.load(f)
+
+                      rule_keys = collect_rule_keys(decompiled.get("rules", []))
+                      if rule_keys and rule_keys.issubset(IP_ONLY_KEYS):
+                          base = re.sub(r"-?ip$", "", stem, flags=re.IGNORECASE) or stem
+                          out_name = f"ip-{normalize_name(base)}"
+                      else:
+                          out_name = f"dom-{normalize_name(stem)}"
+
+                      final_srs = os.path.join(out_dir, f"{out_name}.srs")
+                      final_json = os.path.join(out_dir, f"{out_name}.json")
+                      with open(final_srs, "wb") as f:
+                          f.write(srs_bytes)
+                      with open(tmp_json, "rb") as src, open(final_json, "wb") as dst:
+                          dst.write(src.read())
+
+                  print(f"[release] {subdir}/{out_name}.srs (+ .json) <- {stem}.srs")
+
+              with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                  futs = {pool.submit(process_asset, a): a[0] for a in assets}
+                  for fut in concurrent.futures.as_completed(futs):
+                      try:
+                          fut.result()
+                      except Exception as e:
+                          errors.append(f"release {subdir}/{futs[fut]}: {e}")
+              return errors
+
+
+          def parse_rules_yaml(path):
+              with open(path, "r", encoding="utf-8") as f:
+                  config = yaml.safe_load(f)
+
+              convert_jobs = []
+              for entry in config.get("convert", []):
+                  target = entry["output"]
+                  subdir, out_name = target.rsplit("/", 1) if "/" in target else ("custom", target)
+                  convert_jobs.append((entry["url"], subdir, out_name))
+
+              release_jobs = []
+              for entry in config.get("releases", []):
+                  whitelist = (
+                      {str(x).strip() for x in entry["only"] if str(x).strip()}
+                      if entry.get("only")
+                      else None
+                  )
+                  release_jobs.append((entry["url"], entry["output"], whitelist))
+
+              srs_jobs = []
+              for entry in config.get("srs", []):
+                  url = entry["url"]
+                  subdir = entry["output"]
+                  prefix = entry.get("prefix")
+                  items = entry.get("items")
+                  if items:
+                      for name in items:
+                          name = str(name).strip()
+                          out_name = f"{prefix}-{normalize_name(name)}" if prefix else normalize_name(name)
+                          srs_jobs.append((url.replace("{name}", name), subdir, out_name))
+                  else:
+                      stem = os.path.splitext(os.path.basename(url))[0]
+                      out_name = f"{prefix}-{normalize_name(stem)}" if prefix else normalize_name(stem)
+                      srs_jobs.append((url, subdir, out_name))
+
+              return convert_jobs, release_jobs, srs_jobs
+
+
+          def main():
+              os.makedirs(OUTPUT_ROOT, exist_ok=True)
+              session = make_session()
+              convert_jobs, release_jobs, srs_jobs = parse_rules_yaml("singbox/rules.yaml")
+              errors = []
+
+              for url, subdir, out_name in convert_jobs:
+                  try:
+                      handle_convert(session, url, subdir, out_name)
+                  except Exception as e:
+                      errors.append(f"convert {subdir}/{out_name} ({url}): {e}")
+
+              for tag_url, subdir, whitelist in release_jobs:
+                  try:
+                      errors.extend(handle_release_srs(session, tag_url, subdir, whitelist))
+                  except Exception as e:
+                      errors.append(f"release {subdir} ({tag_url}): {e}")
+
+              with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                  futs = {
+                      pool.submit(handle_srs_item, session, url, subdir, out_name): f"{subdir}/{out_name}"
+                      for url, subdir, out_name in srs_jobs
+                  }
+                  for fut in concurrent.futures.as_completed(futs):
+                      try:
+                          fut.result()
+                      except Exception as e:
+                          errors.append(f"srs {futs[fut]}: {e}")
+
+              if errors:
+                  print("\n=== 构建失败汇总 ===", file=sys.stderr)
+                  for err in errors:
+                      print(f" - {err}", file=sys.stderr)
+                  sys.exit(1)
+
+              print("\n所有 sing-box 规则集构建与校验完成。")
+
+
+          if __name__ == "__main__":
+              main()
+          EOF
+
+      - name: Publish to orphan ruleset branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          cd _dist
+
+          git init -b ruleset
+          git config user.name "GitHub Action"
+          git config user.email "action@github.com"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          OLD_TREE=
+          if git ls-remote --exit-code --heads origin refs/heads/ruleset >/dev/null; then
+            git fetch --depth=1 origin ruleset
+            OLD_TREE=$(git rev-parse 'FETCH_HEAD^{tree}')
+            mkdir -p /tmp/prev_ruleset
+            git archive FETCH_HEAD | tar -x -C /tmp/prev_ruleset
+            shopt -s dotglob nullglob
+            for entry in /tmp/prev_ruleset/*; do
+              case "${entry##*/}" in
+                singbox|README.md) continue ;;
+              esac
+              cp -a -- "$entry" .
+            done
+          elif [ "$?" -ne 2 ]; then
+            exit 1
+          fi
+
+          cat > README.md << 'EOF'
+          # Rulesets (auto-generated)
+
+          此分支由 `main` 分支的 `.github/workflows/singbox.yml` 根据 `singbox/rules.yaml`、`.github/workflows/mihomo.yml` 根据 `mihomo/rules.yaml` 自动构建并覆盖推送，请勿手动编辑。
+          EOF
+
+          git add -f -A
+          git commit -m "Update sing-box ruleset"
+
+          NEW_TREE=$(git rev-parse 'HEAD^{tree}')
+          if [ "$NEW_TREE" = "$OLD_TREE" ]; then
+            echo "No rule changes, skipping push."
+            exit 0
+          fi
+
+          git push --force origin ruleset:ruleset

@@ -1,0 +1,18 @@
+# 1) 第三方规则转换并编译为 .mrs（保留可读源文件便于查阅）
+convert:
+  - url: https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash.yaml
+    output: custom/adblock
+    behavior: domain
+    format: yaml
+
+  - url: https://raw.githubusercontent.com/juewuy/ShellCrash/dev/public/fake_ip_filter.list
+    output: custom/fakeip-filter
+    behavior: domain
+    format: text
+    exclude: mihomo/exclude/fakeip-filter.txt
+
+# 2) GitHub Release 规则集拉取（保持上游原文件名，下载 .mrs + .list）
+releases:
+  - url: https://github.com/DustinWin/ruleset_geodata/releases/tag/mihomo-ruleset
+    output: dustinwin
+    # only: [ai, apple-cn, microsoft-cn]   # 需要只拉部分时取消注释；不写则拉取该 Release 全部 .mrs + .list

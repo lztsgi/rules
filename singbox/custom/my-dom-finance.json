@@ -1,0 +1,18 @@
+{
+  "version": 3,
+  "rules": [
+    {
+      "domain_suffix": [
+        "ifastgb.com",
+        "eastwestbank.com",
+        "eastwestbank.com.cn",
+        "velobank.com",
+      ]
+    },
+    {
+      "domain": [
+        "eastwestbank.sc.omtrdc.net",
+      ]
+    }
+  ]
+}

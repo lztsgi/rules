@@ -1,0 +1,54 @@
+# 1) Clash YAML / 文本规则转换并编译
+convert:
+  - url: https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash-Classical.yaml
+    output: custom/dom-ads
+
+# 2) GitHub Release .srs 批量拉取（自动按内容归类 dom- / ip-）
+releases:
+  - url: https://github.com/DustinWin/ruleset_geodata/releases/tag/sing-box-ruleset
+    output: dustinwin
+    # only: [cn, proxy, cnip]   # 需要只拉部分时取消注释；不写则拉该 Release 全部 .srs
+
+# 3) 远程 .srs 模板批量拉取（一行一个，支持 # 注释单条）
+srs:
+  - name: MetaCubeX Geosite
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/{name}.srs
+    prefix: dom
+    output: metacubex
+    items:
+      - youtube
+      - google
+      - github
+      - onedrive
+      - microsoft
+      - apple
+      - telegram
+      - tiktok
+      - netflix
+      - paypal
+      - steam@cn
+      - steam
+      # 与 DustinWin 重叠的备选互切规则
+      - cn
+      - private
+      - apple@cn
+      - microsoft@cn
+      - geolocation-!cn
+      - category-ai-!cn
+
+  - name: MetaCubeX GeoIP
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/{name}.srs
+    prefix: ip
+    output: metacubex
+    items:
+      - google
+      - telegram
+      - netflix
+      - cn
+
+  - name: MetaCubeX GeoIP (lite)
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo-lite/geoip/{name}.srs
+    prefix: ip
+    output: metacubex
+    items:
+      - apple
