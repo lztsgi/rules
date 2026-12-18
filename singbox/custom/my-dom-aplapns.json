@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "rules": [
+    {
+      "domain_suffix": [
+        "push.apple.com",
+        "push-apple.com.akadns.net"
+      ]
+    }
+  ]
+}

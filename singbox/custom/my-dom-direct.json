@@ -1,0 +1,35 @@
+{
+  "version": 3,
+  "rules": [
+    {
+      "domain_suffix": [
+        "taome.xyz",
+        "larrychan.cn",
+        "828467.xyz",
+        ".lan",
+        ".localdomain",
+        ".example",
+        ".invalid",
+        ".localhost",
+        ".test",
+        ".local"
+      ]
+    },
+    {
+      "domain": [
+        "localhost"
+      ]
+    },
+    {
+      "domain_keyword": [
+        "_vlmcs._tcp"
+      ]
+    },
+    {
+      "domain_regex": [
+        "^derp[0-9a-z-]*\\.tailscale\\.com$",
+        "^[^.]+$"
+      ]
+    }
+  ]
+}

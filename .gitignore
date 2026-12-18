@@ -1,0 +1,8 @@
+*.mrs
+*.srs
+*.mmdb
+*.db
+*.tar.gz
+*.deb
+__pycache__/
+.DS_Store
