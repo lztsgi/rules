@@ -50,27 +50,42 @@ jobs:
           import json
           import os
           from pathlib import Path
+          import random
           import re
           import subprocess
           import sys
+          import time
 
           import requests
+          from urllib3.exceptions import InvalidHeader
+          from urllib3.util import Retry
           import yaml
 
           OUTPUT_ROOT = Path("_dist/mihomo")
 
 
-          def fetch_bytes(url, headers=None):
-              for attempt in range(3):
+          def fetch_bytes(url, headers=None, retries=5):
+              for attempt in range(1, retries + 1):
+                  time.sleep(random.uniform(0.2, 0.5))
                   try:
                       response = requests.get(url, headers=headers, timeout=60)
                       response.raise_for_status()
                       if not response.content:
                           raise ValueError(f"Empty download: {url}")
                       return response.content
-                  except (requests.RequestException, ValueError):
-                      if attempt == 2:
+                  except (requests.RequestException, ValueError) as error:
+                      if attempt == retries:
                           raise
+                      delay = 2 ** attempt + random.uniform(0, 1)
+                      if isinstance(error, requests.HTTPError):
+                          status = error.response.status_code
+                          if status not in (408, 429) and status < 500:
+                              raise
+                          try:
+                              delay = max(delay, Retry().get_retry_after(error.response) or 0)
+                          except InvalidHeader:
+                              pass
+                      time.sleep(delay)
 
 
           def build_convert(entry):
@@ -157,7 +172,7 @@ jobs:
               except Exception as error:
                   errors.append(f"convert {entry}: {error}")
 
-          with ThreadPoolExecutor(max_workers=8) as pool:
+          with ThreadPoolExecutor(max_workers=2) as pool:
               for entry in config.get("releases", []):
                   try:
                       build_release(entry, pool, errors)
